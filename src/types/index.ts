@@ -8,6 +8,10 @@ export interface Question {
   op: Operation;
   answer: number;
   remainder?: number;
+  /** チャンス問題（1プレイに1問の追加問題）。成績には数えない */
+  chance?: boolean;
+  /** この問題だけのヒント（なければ useGame がつくる） */
+  hint?: string;
 }
 
 export interface AnsweredQuestion extends Question {

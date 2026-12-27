@@ -15,6 +15,7 @@ export type PraiseKind =
   | 'result'
   | 'best'
   | 'golden'
+  | 'chance'
   | 'levelUp';
 
 const LINES: Record<PraiseKind, string[]> = {
@@ -32,6 +33,7 @@ const LINES: Record<PraiseKind, string[]> = {
   result: ['最後までやりきった！えらすぎ！', 'おつかれさま！すごかった！', '今日もがんばった！'],
   best: ['自己ベスト更新！！', '昨日の自分をこえた！！'],
   golden: ['ゴールデンだ！！', 'キラキラ問題！！', 'チャンス到来！！'],
+  chance: ['チャンス到来！！', '大チャンス！！', 'ねらっていこう！！'],
   levelUp: ['レベルアップ！！', 'また強くなった！！', '成長してる！！'],
 };
 

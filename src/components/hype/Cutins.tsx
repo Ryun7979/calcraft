@@ -14,6 +14,7 @@ export type CutinSpec =
   | { kind: 'fever' }
   | { kind: 'feverStage'; stage: number }
   | { kind: 'combo'; combo: number }
+  | { kind: 'chance' }
   | { kind: 'timeup' };
 export type Cutin = CutinSpec & { id: number };
 
@@ -284,6 +285,24 @@ const FeverStageCutin: React.FC<{ stage: number }> = ({ stage }) => (
   </motion.div>
 );
 
+/** チャンス問題の前（簡易版：帯・光線・文字だけ。キャラは出さない） */
+const ChanceCutin: React.FC = () => (
+  <motion.div className="absolute inset-0 flex items-center justify-center" exit={{ opacity: 0, scale: 1.3 }} transition={{ duration: 0.18 }}>
+    <motion.div className="absolute inset-0 bg-black/75" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.1 }} />
+    <Rays speed="4s" colors={['rgba(255,216,77,0.65)', 'rgba(255,216,77,0)']} />
+    <motion.div
+      className="absolute left-[-5%] right-[-5%] h-[42%] hype-slash bg-gradient-to-r from-fuchsia-700 via-purple-500 to-fuchsia-700"
+      initial={{ scaleX: 0 }}
+      animate={{ scaleX: 1 }}
+      transition={{ duration: 0.16 }}
+    />
+    <div className="relative flex flex-col items-center gap-4" data-testid="hype-chance-cutin">
+      <SlamLetters text="CHANCE!!" cls="hype-shout hype-shout-rainbow text-5xl md:text-7xl leading-none" step={0.03} />
+      <SlamLetters text="チャンス問題！" cls="hype-shout text-6xl md:text-[9rem] leading-none whitespace-nowrap" delay={0.15} step={0.04} />
+    </div>
+  </motion.div>
+);
+
 const TimeUpCutin: React.FC = () => (
   <motion.div className="absolute inset-0 flex items-center justify-center" exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
     <motion.div className="absolute inset-0 bg-black/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} />
@@ -299,6 +318,7 @@ export const CutinLayer: React.FC<{ cutin: Cutin | null }> = ({ cutin }) => (
       {cutin?.kind === 'combo' && <ComboCutin key={cutin.id} combo={cutin.combo} />}
       {cutin?.kind === 'fever' && <FeverCutin key={cutin.id} />}
       {cutin?.kind === 'feverStage' && <FeverStageCutin key={cutin.id} stage={cutin.stage} />}
+      {cutin?.kind === 'chance' && <ChanceCutin key={cutin.id} />}
       {cutin?.kind === 'timeup' && <TimeUpCutin key={cutin.id} />}
     </AnimatePresence>
   </div>

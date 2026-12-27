@@ -27,6 +27,8 @@ interface Props {
   grade: Grade;
   op: Operation;
   challenge: boolean;
+  /** いまの問題がチャンス問題か（「第○問」に数えない） */
+  chance: boolean;
 }
 
 const fmtTime = (sec: number) => {
@@ -34,7 +36,7 @@ const fmtTime = (sec: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export const HypeHud = forwardRef<HypeHudHandle, Props>(function HypeHud({ index, total, grade, op, challenge }, ref) {
+export const HypeHud = forwardRef<HypeHudHandle, Props>(function HypeHud({ index, total, grade, op, challenge, chance }, ref) {
   const scoreRef = useRef<HTMLSpanElement>(null);
   const comboRef = useRef<HTMLDivElement>(null);
   const comboNumRef = useRef<HTMLSpanElement>(null);
@@ -144,7 +146,7 @@ export const HypeHud = forwardRef<HypeHudHandle, Props>(function HypeHud({ index
           </div>
         ) : (
           <div className="mc-panel !py-1 !px-4">
-            <span className="text-lg font-bold text-white whitespace-nowrap">第 {index + 1} 問 / {total}</span>
+            <span className="text-lg font-bold text-white whitespace-nowrap">{chance ? 'チャンス問題！' : `第 ${index + 1} 問 / ${total}`}</span>
           </div>
         )}
         <div className="mc-panel !py-1 !px-4 flex items-center gap-3 whitespace-nowrap">

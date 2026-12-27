@@ -68,6 +68,8 @@ export const RULES = {
     feverStageMs: 1500,
     /** コンボ（bandEvery ごと）のカットイン */
     comboCutinMs: 1100,
+    /** チャンス問題の前のカットイン */
+    chanceCutinMs: 1200,
     /** 正解ごとのミニカットイン（進行は止めない） */
     miniCutinMs: 900,
     bandMs: 1600,
@@ -120,6 +122,12 @@ export const RULES = {
     /** FEVER と重なったとき（W ボーナス）の倍率。スキル「W ボーナス強化」で wBonusMultUp */
     wBonusMult: 2,
     wBonusMultUp: 3,
+  },
+
+  /** チャンス問題（1プレイに1問の追加問題）。れんしゅうは後半、チャレンジは questions のこの添字のあいだに出す */
+  chance: {
+    challengeFrom: 4,
+    challengeTo: 6,
   },
 
   /**

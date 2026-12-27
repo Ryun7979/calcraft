@@ -14,6 +14,7 @@ import {
   HypeEvent,
   HypeState,
   hypeAnswer,
+  hypeChance,
   hypeKey,
   hypeTick,
   initialHype,
@@ -78,6 +79,13 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
   const currentQ = questions[currentIndex];
   const hasRemainder = currentQ.op === 'div' && currentQ.remainder !== undefined;
 
+  const isChance = !!currentQ.chance;
+  /** いま打つ数字がチャンス問題の答えか（表示中に打った数字は次の問題のぶん）。チャンス問題ではゲージを動かさない */
+  const chanceKey = useRef(false);
+  chanceKey.current = !!(feedback !== null ? questions[currentIndex + 1] : currentQ)?.chance;
+  /** 次がチャンス問題：カットインが終わるまで進むのを待つ */
+  const chanceWait = useRef(false);
+
   const stageRef = useRef<HTMLDivElement>(null);
   const questionRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HypeHudHandle>(null);
@@ -114,7 +122,7 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
   activeRef.current = active;
 
   useEffect(() => {
-    holdRef.current = () => pauses.current.has('cutin');
+    holdRef.current = () => pauses.current.has('cutin') || chanceWait.current;
     return () => {
       holdRef.current = null;
     };
@@ -161,6 +169,39 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
     later(ms, () => {
       setCutin((cur) => (cur?.id === id ? null : cur));
       pauses.current.delete('cutin');
+    });
+  };
+  /** チャンス問題の前のカットイン。ほかの大きなカットインの最中なら終わるのを待つ */
+  const startChance = () => {
+    if (timeUpRef.current) {
+      chanceWait.current = false;
+      return;
+    }
+    if (pauses.current.has('cutin')) {
+      later(60, startChance);
+      return;
+    }
+    hypeAudio.chance();
+    battleRef.current?.say(pickPraise('chance'), true, 'boy');
+    later(200, () => battleRef.current?.say(pickPraise('chance'), true, 'girl'));
+    if (!prof.bigCutin) {
+      chanceWait.current = false;
+      showBand('チャンス問題!!', 'rainbow');
+      return;
+    }
+    const x = window.innerWidth / 2;
+    const y = window.innerHeight / 2;
+    showCutin({ kind: 'chance' }, RULES.timing.chanceCutinMs);
+    later(RULES.timing.chanceCutinMs, () => {
+      chanceWait.current = false;
+    });
+    fx.current?.converge(300);
+    later(300, () => {
+      fx.current?.flash('#ffd84d', 0.45, 200, true);
+      fx.current?.ring(x, y, '#ffd84d', window.innerWidth * 0.55);
+      fx.current?.burst(x, y, { count: sz(50, 90), colors: ['#ffd84d', '#fff6b0', '#ffffff', '#ff8fe0'], speed: 14, size: 12, sprites: ['coin', 'sparkle', 'star'], spriteRate: 0.5 });
+      fireworks(sz(4, 9), 60);
+      shake(12, 400);
     });
   };
   const moodFor = (t: number, fever: boolean) => (fever ? 'feverDance' : t >= 2 ? 'shout' : 'idle');
@@ -306,8 +347,8 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
     f?.setSpeedLines(0);
     hypeAudio.playBgm(null);
     const perfect = challenge
-      ? perfectScore(challengeParAnswers(questions, props.challengeMinutes * 60), mods)
-      : perfectScore(questions.map((q) => q.answer), mods);
+      ? perfectScore(challengeParAnswers(questions.filter((q) => !q.chance), props.challengeMinutes * 60), mods)
+      : perfectScore(questions.filter((q) => !q.chance).map((q) => q.answer), mods);
     summaryRef.current = { state: hype.current, perfect, defeated: 0, mode: props.playMode, minutes: props.challengeMinutes, mods, startedAt: Date.now() };
 
     const seq: CountPhase[] = ['yoi', 3, 2, 1, 'go'];
@@ -426,10 +467,20 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
     keyIndex.current = 0;
   }, [currentIndex]);
 
+  // チャンス問題のあいだは、FEVER・ボーナスタイム・チャレンジの時計を止める（追加の1問で損をさせない）
+  useEffect(() => {
+    if (!isChance) return;
+    const p = pauses.current;
+    p.add('chance');
+    return () => {
+      p.delete('chance');
+    };
+  }, [currentIndex, isChance]);
+
   // --- ゴールデン問題：問題が見えたときに1回だけ決める ---
   useEffect(() => {
     if (!active || goldenRef.current.index === currentIndex) return;
-    const g = rollGolden(hype.current, Math.random(), mods);
+    const g = !isChance && rollGolden(hype.current, Math.random(), mods);
     goldenRef.current = { index: currentIndex, golden: g };
     setGolden(g);
     if (!g) return;
@@ -450,7 +501,7 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
 
   // --- 1操作ごと：数字を打つ ---
   const onDigit = useCallback((ch: string, el: HTMLElement | null) => {
-    const r = hypeKey(hype.current, mods);
+    const r = chanceKey.current ? { state: hype.current, events: [], gained: 0, gaugeDelta: 0 } : hypeKey(hype.current, mods);
     hype.current = r.state;
     const c = center(el);
     const t = comboTier(r.state.combo);
@@ -501,9 +552,11 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
     const ok = feedback === 'correct';
     const wasPass = passing.current;
     passing.current = false;
-    const guarded = pauses.current.has('cutin');
+    const guarded = isChance || pauses.current.has('cutin');
     const wasGolden = goldenRef.current.index === currentIndex && goldenRef.current.golden;
-    const r = hypeAnswer(hype.current, ok, currentQ.answer, { guarded, golden: wasGolden, mods });
+    const r = isChance
+      ? hypeChance(hype.current, ok, currentQ.answer, mods)
+      : hypeAnswer(hype.current, ok, currentQ.answer, { guarded, golden: wasGolden, mods });
     hype.current = r.state;
     const c = center(questionRef.current);
     const t = comboTier(r.state.combo);
@@ -526,7 +579,8 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
         fx.current?.firework(c.x + window.innerWidth * 0.28, c.y - 40);
       }
       // まわりにも花火（強さと段階で増える）
-      fireworks(sz(0, 2 + t + (r.state.fever ? 2 : 0)), 70);
+      fireworks(sz(0, 2 + t + (r.state.fever ? 2 : 0)) + (isChance ? sz(3, 8) : 0), 70);
+      if (isChance) fx.current?.confetti(sz(60, 160));
       fx.current?.flash('#ffffff', 0.25, 150);
       const sr = hudRef.current?.scoreRect();
       if (sr && r.gained > 0) fx.current?.popText(`+${r.gained.toLocaleString()}`, sr.left + sr.width / 2, sr.bottom + sz(30, 50), '#7dff6a', sz(38, 64));
@@ -568,6 +622,11 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
       const sub = r.state.combo >= 2 ? `${r.state.combo}コンボ +${r.gained.toLocaleString()}` : `+${r.gained.toLocaleString()}てん`;
       miniRef.current?.show(who, pickPraise(big ? 'correctBig' : 'correct'), sub, r.state.fever ? 'rainbow' : big ? 'gold' : 'green');
     }
+    // 次がチャンス問題なら、○／× を見せてからカットイン（useGame が進むより前に待ちを入れておく）
+    if (questions[currentIndex + 1]?.chance) {
+      chanceWait.current = true;
+      later((challenge ? RULES.challenge.feedbackMs : RULES.timing.feedbackMs) - 50, startChance);
+    }
     // feedback が変わったときだけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedback]);
@@ -604,8 +663,9 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
         <div className="w-full pt-3">
           <HypeHud
             ref={hudRef}
-            index={currentIndex}
-            total={questions.length}
+            index={questions.slice(0, currentIndex).filter((q) => !q.chance).length}
+            total={questions.filter((q) => !q.chance).length}
+            chance={isChance}
             grade={selectedGrade}
             op={selectedOp}
             challenge={challenge}
@@ -621,6 +681,11 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
                 ★ ゴールデン問題 ★
               </div>
             )}
+            {active && isChance && (
+              <div className="absolute -top-9 left-1/2 -translate-x-1/2 hype-golden-tag px-4 text-xl whitespace-nowrap pointer-events-none">
+                ★ チャンス問題 ★ {currentQ.op === 'div' ? 'わる2は？' : `${currentQ.num2}ばいは？`}
+              </div>
+            )}
             <AnimatePresence mode="wait">
               {active && (
                 <motion.div
@@ -630,7 +695,7 @@ export const HypePlayingScreen: React.FC<Props> = (props) => {
                   initial={{ scale: 0.6, opacity: 0, rotate: -6 }}
                   animate={{ scale: 1, opacity: 1, rotate: 0, transition: { duration: 0.18, ease: 'backOut' } }}
                   exit={{ scale: 1.15, opacity: 0, transition: { duration: 0.08, ease: 'easeIn' } }}
-                  className={`flex items-center gap-6 md:gap-10 text-7xl md:text-8xl font-black mc-title drop-shadow-[0_8px_0_rgba(0,0,0,0.6)] ${golden ? 'hype-golden' : ''}`}
+                  className={`flex items-center gap-6 md:gap-10 text-7xl md:text-8xl font-black mc-title drop-shadow-[0_8px_0_rgba(0,0,0,0.6)] ${golden || isChance ? 'hype-golden' : ''}`}
                   data-testid="hype-question"
                 >
                   <span>{currentQ.num1}</span>

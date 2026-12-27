@@ -661,6 +661,18 @@ class HypeAudio {
     this.noise(this.sfxBus, this.ctx!.currentTime, 0.4, 0.05, 8000);
   }
 
+  /** チャンス問題のカットイン（駆け上がって、ドン、キラーン） */
+  chance() {
+    if (!this.ready()) return;
+    this.duck(1.2);
+    const t = this.ctx!.currentTime;
+    this.tone(this.sfxBus, 'sawtooth', 220, t, 0.3, 0.14, 1760);
+    [72, 76, 79, 84, 88].forEach((n, i) => this.tone(this.sfxBus, 'square', midiHz(n), t + i * 0.05, 0.08, 0.18));
+    this.kick(this.sfxBus, t + 0.3, 0.7);
+    [96, 103, 108].forEach((n, i) => this.tone(this.sfxBus, 'triangle', midiHz(n), t + 0.32 + i * 0.07, 0.45, 0.24));
+    this.noise(this.sfxBus, t + 0.32, 0.5, 0.08, 7000);
+  }
+
   /** ボーナスタイムが始まった（double = W ボーナス） */
   bonus(double: boolean) {
     if (!this.ready()) return;

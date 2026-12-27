@@ -191,6 +191,26 @@ export const hypeAnswer = (prev: HypeState, isCorrect: boolean, answer: number, 
   return { state: s, events, gained, gaugeDelta };
 };
 
+/**
+ * チャンス問題にこたえた結果。ごほうび専用で、コンボ・ゲージ・正解数・まちがい数は動かさない。
+ * 点数はぜんぶ bonusScore にも入れて、ランクに響かないようにする。正解でボーナスタイムが始まる
+ */
+export const hypeChance = (prev: HypeState, isCorrect: boolean, answer: number, mods: Mods = NO_MODS): HypeResult => {
+  if (!isCorrect) return { state: prev, events: [], gained: 0, gaugeDelta: 0 };
+  const base = answerPoints(answer);
+  const mult = comboMult(prev.combo) * feverMult(prev);
+  const bonus = bonusMult(prev, mods);
+  const gained = Math.round(base * mult * bonus);
+  const state: HypeState = {
+    ...prev,
+    score: prev.score + gained,
+    bonusScore: prev.bonusScore + gained,
+    reward: prev.reward + base * Math.min(RULES.reward.capMult, mult) * bonus,
+    bonusSec: mods.bonusSec,
+  };
+  return { state, events: [{ kind: 'bonusStart', double: prev.fever }], gained, gaugeDelta: 0 };
+};
+
 const endFever = (s: HypeState, events: HypeEvent[]) => {
   s.fever = false;
   s.feverStage = 0;

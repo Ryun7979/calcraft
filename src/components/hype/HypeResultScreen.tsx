@@ -76,8 +76,10 @@ export const HypeResultScreen: React.FC<Props> = ({ answers, summary, grade, op,
   const minutes = summary?.minutes ?? 1;
   const score = summary?.state.score ?? 0;
   const perfect = summary?.perfect ?? 0;
-  const total = answers.length;
-  const correct = answers.filter((a) => a.isCorrect).length;
+  // チャンス問題は成績に数えない（自己ベストのキーも元の問題数のまま）
+  const graded = answers.filter((a) => !a.chance);
+  const total = graded.length;
+  const correct = graded.filter((a) => a.isCorrect).length;
   // ランクはゴールデンのボーナス分を除いた点数で決める（運でランクが変わらないように）
   const rscore = summary ? rankScore(summary.state) : 0;
   const rank = challenge ? challengeRankOf(rscore, perfect) : rankOf(rscore, perfect, total);
@@ -518,7 +520,7 @@ export const HypeResultScreen: React.FC<Props> = ({ answers, summary, grade, op,
               )}
             >
               <span className="text-lg font-bold text-white">
-                <span className="text-gray-400 text-sm mr-2">Q{i + 1}</span>
+                <span className="text-gray-400 text-sm mr-2">{ans.chance ? '★チャンス' : `Q${answers.slice(0, i + 1).filter((a) => !a.chance).length}`}</span>
                 {ans.num1} {OP_SYMBOLS[ans.op]} {ans.num2} = {ans.answer}
                 {ans.op === 'div' && ans.remainder !== undefined && <span className="text-yellow-300 ml-1">あまり {ans.remainder}</span>}
               </span>

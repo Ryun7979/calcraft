@@ -13,6 +13,8 @@ export interface UseGameOptions {
   builtinSfx?: boolean;
   /** true を返すあいだ、次の問題（または結果画面）へ進まずに待つ。大きなカットインの最中に使う */
   holdAdvance?: () => boolean;
+  /** 追加で差しこむ問題（チャンス問題）。レベル自動調整には数えない。省略時は何も足さない */
+  extraQuestion?: (grade: Grade, count: number) => { index: number; question: Question };
 }
 
 export const useGame = (options: UseGameOptions = {}) => {
@@ -53,7 +55,9 @@ export const useGame = (options: UseGameOptions = {}) => {
     const currentQ = questions[currentIndex];
     const ansStr = currentQ.answer.toString();
     let text = '';
-    if (ansStr.length === 1) {
+    if (currentQ.hint) {
+       text = currentQ.hint;
+    } else if (ansStr.length === 1) {
        text = `こたえは ${currentQ.answer >= 5 ? '5いじょう' : '5よりちいさい'} だよ！`;
     } else {
        text = `一の位（いちのくらい）は「${currentQ.answer % 10}」だよ！`;
@@ -75,9 +79,10 @@ export const useGame = (options: UseGameOptions = {}) => {
     let change: 'up' | 'down' | null = null;
 
     if (isRetry && answers.length > 0 && answers.length === questions.length) {
-      const correctCount = answers.filter(a => a.isCorrect).length;
-      const isFullMarks = correctCount === answers.length;
-      const isLowScore = correctCount <= Math.floor(answers.length / 2); // 50%以下
+      const graded = answers.filter(a => !a.chance); // チャンス問題は数えない
+      const correctCount = graded.filter(a => a.isCorrect).length;
+      const isFullMarks = correctCount === graded.length;
+      const isLowScore = correctCount <= Math.floor(graded.length / 2); // 50%以下
 
       if (isFullMarks) {
         const nextCount = consecutiveFullMarks + 1;
@@ -121,6 +126,8 @@ export const useGame = (options: UseGameOptions = {}) => {
     }
 
     const newQuestions = Array.from({ length: count }, () => generateQuestion(nextGrade, selectedOp));
+    const extra = optsRef.current.extraQuestion?.(nextGrade, count);
+    if (extra) newQuestions.splice(extra.index, 0, extra.question);
     setQuestions(newQuestions);
     setAnswers([]);
     setCurrentIndex(0);

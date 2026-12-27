@@ -20,6 +20,7 @@ import { INTENSITY, RULES } from './lib/hype/rules';
 import { hypeAudio } from './lib/hype/audio';
 import { getEquipped, STARTER } from './lib/hype/collection';
 import { setCostume } from './lib/hype/characters';
+import { chanceIndex, generateChanceQuestion } from './lib/chance';
 import { playClickSound, setSfxVolume } from './lib/audio';
 
 export default function App() {
@@ -56,6 +57,7 @@ export default function App() {
           feedbackMs: challenge ? RULES.challenge.feedbackMs : RULES.timing.feedbackMs,
           builtinSfx: false,
           holdAdvance: () => holdRef.current?.() ?? false,
+          extraQuestion: (grade, count) => ({ index: chanceIndex(count, challenge), question: generateChanceQuestion(grade) }),
         }
       : {},
   );
